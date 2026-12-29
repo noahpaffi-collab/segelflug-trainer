@@ -240,6 +240,10 @@ const SUBJECTS=[
  {id:'agk',name:'Allgemeine Luftfahrzeugkunde',n:12,min:24},
  {id:'nav',name:'Navigation',n:20,min:60}
 ];
+/* Themenkarten: üben einen Teil eines Fachs. Die Fragen und der Lernstand gehören weiter zum Fach (teil). */
+const THEMEN=[
+ {id:'ins',name:'Instrumentenkunde',teil:'agk',t:['Fahrtmesser','Druckabnahme','Höhenmesser','Variometer','Kompass','Libelle','Kreiselgeräte','Funkgerät','FLARM','Transponder','Ausrüstung']}
+];
 const QUESTIONS=[
 {id:'met01',s:'met',t:'Atmosphäre',q:'In welcher Schicht der Atmosphäre spielt sich fast das gesamte Wettergeschehen ab?',
  a:['In der Troposphäre','In der Stratosphäre','In der Mesosphäre','In der Thermosphäre'],
@@ -1078,8 +1082,9 @@ let cloud=null,cloudT=null,timerId=null,view={name:'home'};
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function save(){S.updated=Date.now();saveLocal();cloudSave();}
 function cloudSave(){if(!cloud)return;clearTimeout(cloudT);cloudT=setTimeout(()=>{try{Promise.resolve(cloud.set({state:JSON.stringify(S),updated:S.updated})).catch(()=>{});}catch(e){}},1200);}
-const qs=s=>QUESTIONS.filter(q=>q.s===s);
-const subj=id=>SUBJECTS.find(x=>x.id===id);
+const thema=id=>THEMEN.find(x=>x.id===id);
+const qs=s=>{const h=thema(s);return QUESTIONS.filter(h?q=>q.s===h.teil&&h.t.includes(q.t):q=>q.s===s);};
+const subj=id=>SUBJECTS.find(x=>x.id===id)||thema(id);
 const card=id=>S.cards[id]||(S.cards[id]={b:1,r:0,w:0,n:1});
 const box=id=>S.cards[id]?S.cards[id].b:0;
 function grade(id,lvl){const c=card(id);delete c.n;if(lvl===3){c.b=Math.min(5,c.b+1);c.r++;}else if(lvl===1){c.b=1;c.w++;}c.t=Date.now();save();}
@@ -1127,14 +1132,14 @@ const SCENE=`<svg class="scene" viewBox="0 0 1200 540" preserveAspectRatio="xMid
  <g transform="translate(360 428)"><rect x="-4" y="-22" width="40" height="20" rx="3" fill="#219EBC" transform="rotate(-16 16 -12)"/><line x1="16" y1="-6" x2="16" y2="30" stroke="#6B4226" stroke-width="3"/></g>
  <path d="M0 494 C220 470 420 500 640 494 S980 466 1200 482 V540 H0Z" fill="#2D6A4F"/>
 </svg>`;
-const ORDER=['law','met','hpl','com','pof','ops','fpp','agk','nav'];
+const ORDER=['law','met','hpl','com','pof','ops','fpp','agk','ins','nav'];
 function home(){
  let all=0,sure=0,learn=0,open=0;SUBJECTS.forEach(s=>{const st=stats(s.id);all+=st.tot;sure+=st.sure;learn+=st.learn;if(st.tot)open++;});
  const cards=ORDER.map(id=>subj(id)).filter(Boolean).concat(SUBJECTS.filter(s=>!ORDER.includes(s.id))).map((s,i)=>{const st=stats(s.id),has=st.tot>0;
   const p1=has?st.sure/st.tot:0,p2=has?st.learn/st.tot:0;
-  return `<button class="subj${s.n>=20?' wide':''} rise" style="--i:${i+4}" data-s="${s.id}" ${has?'':'disabled'}>
-   <span class="top">${sprout(has?stage(p1,p2,st.sure+st.learn>0):0)}<span class="pill">${s.n} Fragen, ${s.min} Min.</span></span>
-   <span class="nm">${s.name}</span><span class="sub">${has?st.tot+' Übungsfragen':'Fragen folgen bald'}</span>
+  return `<button class="subj${s.n>=20&&s.id!=='nav'?' wide':''} rise" style="--i:${i+4}" data-s="${s.id}" ${has?'':'disabled'}>
+   <span class="top">${sprout(has?stage(p1,p2,st.sure+st.learn>0):0)}<span class="pill">${s.teil?'Einzelthema':`${s.n} Fragen, ${s.min} Min.`}</span></span>
+   <span class="nm">${s.name}</span><span class="sub">${has?st.tot+' Übungsfragen'+(s.teil?' aus '+subj(s.teil).name:''):'Fragen folgen bald'}</span>
    <span class="foot"><span class="bar" role="img" aria-label="${has?Math.round(p1*100)+' Prozent sitzen sicher':'Noch keine Fragen'}"><i class="b3" style="width:${p1*100}%"></i><i class="b2" style="width:${p2*100}%"></i></span><span class="pct">${has?Math.round(p1*100)+' %':''}</span></span></button>`;}).join('');
  let last=null,lt=0;QUESTIONS.forEach(q=>{const c=S.cards[q.id];if(c&&c.t>lt){lt=c.t;last=q.s;}});
  const cont=last||(SUBJECTS.find(s=>qs(s.id).length)||{}).id,v1=all?sure/all:0,v2=all?learn/all:0;
@@ -1150,7 +1155,7 @@ function home(){
  <div class="vine" aria-hidden="true"></div>
  <div class="sec rise" style="--i:3"><h2>Prüfungsfächer</h2><div class="stats"><span style="--c:var(--green)">sitzt sicher</span><span style="--c:var(--gold)">am Üben</span></div></div>
  <div class="garden">${cards}
-  <button class="subj wide radio rise" style="--i:13" data-r="1"><span class="top">${WAVES}<span class="pill">BZF</span></span>
+  <button class="subj radio rise" style="--i:14" data-r="1"><span class="top">${WAVES}<span class="pill">BZF</span></span>
    <span class="nm">Funk-Trainer</span><span class="sub">Situation lesen, Funkspruch eintippen, Rückmeldung bekommen. ${RADIO.length} Situationen zum Üben.</span></button></div>
  <div class="vine" aria-hidden="true"></div>
  <section class="info">
@@ -1183,8 +1188,8 @@ function subjectView(){
  const s=subj(view.id),st=stats(s.id);
  app.innerHTML=`${BACK}
  <div class="shead rise"><div><h2>${s.name}</h2><div class="stats" id="hs">${statLine(st)}</div></div>
-  <div class="sbar"><div class="bar"><i class="b3" style="width:${st.sure/st.tot*100}%"></i><i class="b2" style="width:${st.learn/st.tot*100}%"></i></div><span class="small muted">Prüfung: ${s.n} Fragen in ${s.min} Minuten</span></div></div>
- <div class="tabs" role="tablist">${MODES.map(m=>`<button role="tab" data-m="${m[0]}" aria-selected="${view.mode===m[0]}">${m[1]}</button>`).join('')}</div>
+  <div class="sbar"><div class="bar"><i class="b3" style="width:${st.sure/st.tot*100}%"></i><i class="b2" style="width:${st.learn/st.tot*100}%"></i></div><span class="small muted">${s.teil?'Gehört in der Prüfung zu '+subj(s.teil).name:`Prüfung: ${s.n} Fragen in ${s.min} Minuten`}</span></div></div>
+ <div class="tabs" role="tablist">${MODES.filter(m=>!s.teil||m[0]!=='exam').map(m=>`<button role="tab" data-m="${m[0]}" aria-selected="${view.mode===m[0]}">${m[1]}</button>`).join('')}</div>
  <div class="stage" id="stage"></div>`;
  app.querySelector('#back').onclick=()=>go({name:'home'});
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>go({name:'subject',id:s.id,mode:b.dataset.m}));
@@ -1282,7 +1287,7 @@ function modeList(el,s){
  el.innerHTML=`<div class="stats small" style="margin-bottom:12px"><span style="--c:var(--ok)">sitzt sicher</span><span style="--c:var(--sky2)">am Üben</span><span style="--c:var(--paper)">neu</span></div><p class="muted small" style="margin:0 0 14px">Antippen zeigt Antwort und Erklärung.</p><div class="list">${qs(s.id).map(q=>`<div class="li"><span class="dot" style="background:${col(box(q.id))}"></span><button aria-expanded="false"><span><span class="chip">${q.t}</span><br>${q.q}</span></button><div class="ans2" hidden><b style="color:var(--ok)">${q.a[0]}</b><br>${q.x}${sketch(q.sk)}</div></div>`).join('')}</div>
  <p style="margin-top:20px"><button class="btn ghost" id="reset">Fortschritt in ${s.name} zurücksetzen</button></p><div id="rs"></div>`;
  el.querySelectorAll('.li>button').forEach(b=>b.onclick=()=>{const a=b.nextElementSibling;a.hidden=!a.hidden;b.setAttribute('aria-expanded',String(!a.hidden));});
- el.querySelector('#reset').onclick=()=>{el.querySelector('#rs').innerHTML=`<div class="dlg">Alle Lernstände in diesem Fach löschen?<div class="row" style="margin-top:10px"><button class="btn pri" id="ry">Ja, zurücksetzen</button><button class="btn" id="rn">Abbrechen</button></div></div>`;
+ el.querySelector('#reset').onclick=()=>{el.querySelector('#rs').innerHTML=`<div class="dlg">${s.teil?'Alle Lernstände in '+s.name+' löschen? Sie werden auch in '+subj(s.teil).name+' gelöscht.':'Alle Lernstände in diesem Fach löschen?'}<div class="row" style="margin-top:10px"><button class="btn pri" id="ry">Ja, zurücksetzen</button><button class="btn" id="rn">Abbrechen</button></div></div>`;
   el.querySelector('#ry').onclick=()=>{qs(s.id).forEach(q=>delete S.cards[q.id]);delete S.exams[s.id];save();render();};el.querySelector('#rn').onclick=()=>{el.querySelector('#rs').innerHTML='';};};
 }
 
